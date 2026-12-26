@@ -877,8 +877,269 @@ function drawBubble(ctx, x, y, good, heading, minute) {
     x + w / 2 - 17, y - 17);
 }
 
+// ---- turtle overview (press V) -------------------------------------------------
+// A zoomed-out chart view of the whole shell-city, drawn from the same live
+// state (heading, prices, dock, cargo) as the close view. The turtle herself
+// dominates the frame — thick dark shell rim, big head and flippers clear of
+// the HUD, white wake astern — and the market is laid out as twelve market
+// rows inside the rim: exactly one striped stall and one merchant per trader,
+// no houses or crowd to blur the count, five district signs on the rim.
+const OV_SHELL = { cx: 500, cy: 386, rx: 425, ry: 244, tilt: -0.14 };
+const OV_COLS = [270, 430, 590, 750];
+const OV_ROWS = [252, 377, 502];
+// Merchant indices per grid slot, grouped by district: spice x3 + cloth,
+// fish x2 + cloth + lantern, fish + fruit x2 + lantern.
+const OV_SLOTS = [0, 1, 2, 5, 3, 4, 6, 9, 11, 7, 8, 10];
+const OV_AWNINGS = [
+  '#e23b2e', '#f2762e', '#f4c542', '#b06fc9',
+  '#37a6d9', '#2b6fd9', '#7b3fa0', '#159a8c',
+  '#ff7d6b', '#7cc24a', '#2f9e57', '#e84a7f',
+];
+
+function drawOverviewFlipper(ctx, x, y, len, wid, rot, phase) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot + Math.sin(phase * 1.8 + x) * 0.04);
+  ellipse(ctx, len * 0.48, 6, len * 0.58, wid * 1.35, 0, 'rgba(255,255,255,0.5)');
+  ctx.beginPath();
+  ctx.moveTo(-14, 0);
+  ctx.quadraticCurveTo(len * 0.45, -wid, len, -wid * 0.12);
+  ctx.quadraticCurveTo(len * 1.02, wid * 0.3, len * 0.55, wid * 0.78);
+  ctx.quadraticCurveTo(len * 0.2, wid * 0.72, -14, 0);
+  ctx.closePath();
+  ctx.fillStyle = SKIN; ctx.fill();
+  ctx.strokeStyle = '#1e5c3a'; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.stroke();
+  ellipse(ctx, len * 0.42, -wid * 0.3, len * 0.26, wid * 0.3, -0.1, 'rgba(124,199,154,0.75)');
+  ctx.fillStyle = 'rgba(30,92,58,0.6)';
+  for (const [sx, sy, sr] of [[0.3, 0.15, 11], [0.55, -0.2, 9], [0.74, 0.18, 8], [0.45, 0.45, 7]]) {
+    ctx.beginPath(); ctx.arc(len * sx, wid * sy, sr, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const [sx, sy, sr] of [[0.98, 0.3, 17], [0.84, -0.5, 13], [0.62, 0.85, 14]]) {
+    ellipse(ctx, len * sx, wid * sy, sr, sr * 0.5, 0.3, 'rgba(255,255,255,0.85)');
+  }
+  ctx.restore();
+}
+
+function drawOverviewStall(ctx, m, x, y, awning, phase) {
+  // Coloured rug so each stall sits in its own countable patch.
+  ellipse(ctx, x, y + 34, 66, 17, 0, 'rgba(190,140,70,0.35)');
+  // Merchant behind the counter, head clear under the awning.
+  drawCharacter(ctx, x, y + 4, {
+    coat: m.coat, hat: m.hat, scale: 1.22, walkPhase: phase * 2 + m.x,
+  });
+  // Poles + counter with goods piled on top.
+  ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - 54, y + 36); ctx.lineTo(x - 54, y - 44); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 54, y + 36); ctx.lineTo(x + 54, y - 44); ctx.stroke();
+  ctx.fillStyle = WOOD;
+  ctx.fillRect(x - 52, y + 12, 104, 26);
+  ctx.fillStyle = WOOD_DARK;
+  ctx.fillRect(x - 52, y + 12, 104, 7);
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  for (let i = 0; i < 5; i++) ctx.fillRect(x - 42 + i * 21, y + 22, 3, 14);
+  m.stock.forEach((id, i) => {
+    drawGoodIcon(ctx, goodById(id), x - 32 + i * 32, y + 2, 12);
+  });
+  // One big striped awning per merchant, each a different colour, with a
+  // dark outline and scalloped edge so the twelve read as twelve.
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = i % 2 ? CREAM : awning;
+    ctx.beginPath();
+    ctx.moveTo(x - 62 + i * 20.7, y - 42);
+    ctx.lineTo(x - 41.3 + i * 20.7, y - 42);
+    ctx.lineTo(x - 34 + i * 20.7, y - 72);
+    ctx.lineTo(x - 54 + i * 20.7, y - 72);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(60,36,16,0.85)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - 62, y - 42); ctx.lineTo(x - 54, y - 72);
+  ctx.lineTo(x + 54, y - 72); ctx.lineTo(x + 62, y - 42);
+  ctx.stroke();
+  for (let i = 0; i < 6; i++) {
+    ctx.beginPath(); ctx.arc(x - 52 + i * 20.7, y - 41, 10, 0, Math.PI);
+    ctx.fillStyle = i % 2 ? CREAM : awning; ctx.fill();
+    ctx.strokeStyle = 'rgba(60,36,16,0.55)'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  // Crate and barrel flanking the counter.
+  ctx.fillStyle = '#a8763f'; ctx.fillRect(x + 56, y + 18, 20, 18);
+  ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 2; ctx.strokeRect(x + 56, y + 18, 20, 18);
+  ellipse(ctx, x - 64, y + 26, 10, 12, 0, '#96683a');
+}
+
+function drawRimPlaque(ctx, x, y, text, color, rot = 0) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(rot);
+  ctx.font = 'bold 16px Georgia, serif';
+  const w = ctx.measureText(text).width + 30;
+  plaque(ctx, -w / 2, -14, w, 28, color);
+  ctx.fillStyle = CREAM; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 0, 1);
+  ctx.restore();
+}
+
+function drawOverview(ctx, view) {
+  const { phase = 0, heading = 1, dock = null, player } = view;
+  const S = OV_SHELL;
+  drawSea(ctx, phase, heading, false);
+
+  // Bold white wake streaming astern to the bottom-left corner.
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    ctx.strokeStyle = `rgba(255,255,255,${0.9 - i * 0.16})`;
+    ctx.lineWidth = 26 - i * 4;
+    ctx.beginPath();
+    ctx.moveTo(210 - i * 26, 500 + i * 30);
+    ctx.quadraticCurveTo(110 - i * 18, 600 + i * 22, 6, 700 - i * 8);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 13;
+  ctx.beginPath(); ctx.moveTo(330, 600); ctx.quadraticCurveTo(210, 678, 60, 716); ctx.stroke();
+  for (const [x, y, r] of [[150, 560, 34], [95, 625, 40], [45, 685, 34], [235, 630, 30], [150, 685, 32]]) {
+    ellipse(ctx, x, y + Math.sin(phase * 2.4 + x) * 2.5, r, r * 0.42, -0.55, 'rgba(255,255,255,0.7)');
+    ellipse(ctx, x - r * 0.3, y - 5, r * 0.55, r * 0.26, -0.55, 'rgba(255,255,255,0.85)');
+  }
+
+  // Tail astern.
+  ctx.save();
+  ctx.translate(120, 525); ctx.rotate(2.65);
+  ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(72, 0); ctx.lineTo(0, 17); ctx.closePath();
+  ctx.fillStyle = SKIN; ctx.fill();
+  ctx.strokeStyle = '#1e5c3a'; ctx.lineWidth = 5; ctx.stroke();
+  ctx.restore();
+
+  // Neck sweeping up to the head, dark-outlined so it reads at thumbnail size.
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#1e5c3a'; ctx.lineWidth = 122;
+  ctx.beginPath(); ctx.moveTo(800, 330); ctx.quadraticCurveTo(890, 265, 928, 228); ctx.stroke();
+  ctx.strokeStyle = SKIN; ctx.lineWidth = 108;
+  ctx.beginPath(); ctx.moveTo(800, 330); ctx.quadraticCurveTo(890, 265, 928, 228); ctx.stroke();
+  ctx.strokeStyle = SKIN_LIGHT; ctx.lineWidth = 44;
+  ctx.beginPath(); ctx.moveTo(812, 306); ctx.quadraticCurveTo(892, 244, 922, 212); ctx.stroke();
+  for (const [x, y, r] of [[868, 322, 30], [922, 288, 24], [1012, 272, 22]]) {
+    ellipse(ctx, x, y, r, r * 0.42, 0.4, 'rgba(255,255,255,0.6)');
+  }
+
+  // Shell: thick dark-green rim ringed with scute plates, sandy city inside.
+  ellipse(ctx, S.cx, S.cy + 14, S.rx + 18, S.ry + 18, S.tilt, 'rgba(8,80,90,0.35)');
+  ellipse(ctx, S.cx, S.cy, S.rx + 16, S.ry + 16, S.tilt, '#1e5c3a');
+  ellipse(ctx, S.cx, S.cy, S.rx, S.ry, S.tilt, SKIN_DARK);
+  ellipse(ctx, S.cx, S.cy, S.rx - 20, S.ry - 20, S.tilt, '#3c9668');
+  ctx.save();
+  ctx.translate(S.cx, S.cy); ctx.rotate(S.tilt);
+  ctx.strokeStyle = 'rgba(18,64,40,0.8)'; ctx.lineWidth = 4;
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * (S.rx - 20), Math.sin(a) * (S.ry - 20));
+    ctx.lineTo(Math.cos(a) * (S.rx + 14), Math.sin(a) * (S.ry + 14));
+    ctx.stroke();
+  }
+  ctx.beginPath(); ctx.ellipse(0, 0, S.rx - 20, S.ry - 20, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  ellipse(ctx, S.cx, S.cy, S.rx - 34, S.ry - 34, S.tilt, SAND);
+  // Foam collar where the rim meets the sea, heaviest astern.
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    const lx = Math.cos(a) * (S.rx + 20), ly = Math.sin(a) * (S.ry + 20);
+    const x = S.cx + lx * Math.cos(S.tilt) - ly * Math.sin(S.tilt);
+    const y = S.cy + lx * Math.sin(S.tilt) + ly * Math.cos(S.tilt);
+    ellipse(ctx, x, y, 11 + (i % 3) * 3.5, 5 + (i % 2) * 2, S.tilt + a, 'rgba(255,255,255,0.55)');
+  }
+  // Four big flippers rooted on the rim, reaching into open sea clear of
+  // every HUD panel, so she reads as swimming at thumbnail size.
+  drawOverviewFlipper(ctx, 190, 185, 240, 60, -2.85, phase);  // front, top-left
+  drawOverviewFlipper(ctx, 860, 455, 250, 64, 0.45, phase);   // front, right
+  drawOverviewFlipper(ctx, 120, 480, 230, 58, 3.05, phase);   // rear, left
+  drawOverviewFlipper(ctx, 330, 600, 215, 56, 2.55, phase);   // rear, bottom-left
+
+  // District ground tints and stone aisles, clipped inside the rim.
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(S.cx, S.cy, S.rx - 34, S.ry - 34, S.tilt, 0, Math.PI * 2);
+  ctx.clip();
+  const tints = [
+    [430, 252, 280, 105, '#f6d9a8'], [700, 300, 200, 140, '#ecd9f2'],
+    [300, 450, 200, 155, '#cfe8ef'], [510, 520, 240, 100, '#dcf0c2'],
+    [740, 470, 180, 135, '#fbeec4'],
+  ];
+  for (const [x, y, rx, ry, c] of tints) ellipse(ctx, x, y, rx, ry, S.tilt, c);
+  ctx.fillStyle = 'rgba(227,200,143,0.85)';
+  ctx.fillRect(150, 302, 720, 30);
+  ctx.fillRect(150, 427, 720, 30);
+  ctx.fillRect(495, 170, 30, 420);
+  ctx.restore();
+
+  // Palms at the rim corners — greenery without extra roofs.
+  drawTree(ctx, { x: 195, y: 228, s: 0.95, palm: true });
+  drawTree(ctx, { x: 842, y: 278, s: 0.9, palm: true });
+  drawTree(ctx, { x: 208, y: 548, s: 0.9, palm: false });
+  drawTree(ctx, { x: 812, y: 532, s: 0.9, palm: true });
+
+  // The twelve stalls in four columns and three rows.
+  OV_SLOTS.forEach((merchantIdx, slot) => {
+    const m = MERCHANTS[merchantIdx];
+    const x = OV_COLS[slot % 4], y = OV_ROWS[Math.floor(slot / 4)];
+    drawOverviewStall(ctx, m, x, y, OV_AWNINGS[slot], phase);
+  });
+
+  // The steering bell on its post in the central aisle.
+  ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(510, 452); ctx.lineTo(510, 424); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(502, 398); ctx.quadraticCurveTo(492, 414, 491, 426);
+  ctx.lineTo(529, 426); ctx.quadraticCurveTo(528, 414, 518, 398);
+  ctx.closePath(); ctx.fillStyle = '#f4c542'; ctx.fill();
+  ctx.strokeStyle = '#8a5a10'; ctx.lineWidth = 3; ctx.stroke();
+  ellipse(ctx, 510, 432, 5, 5, 0, '#8a5a10');
+
+  // Five district signs on the rim.
+  drawRimPlaque(ctx, 400, 162, 'SPICE ROWS', '#7a2d16');
+  drawRimPlaque(ctx, 665, 162, 'CLOTH ARCADE', '#4c2566');
+  drawRimPlaque(ctx, 138, 386, 'FISH QUAY', '#14486e', -Math.PI / 2);
+  drawRimPlaque(ctx, 510, 582, 'FRUIT TERRACES', '#255c31');
+  drawRimPlaque(ctx, 868, 440, 'LANTERN PORT', '#7d5608', Math.PI / 2);
+
+  // The approaching dock islet, dashed trade route from the shell.
+  if (dock) {
+    ctx.strokeStyle = 'rgba(255,246,200,0.9)'; ctx.lineWidth = 4;
+    ctx.setLineDash([12, 10]); ctx.lineDashOffset = -phase * 26;
+    ctx.beginPath(); ctx.moveTo(905, 520); ctx.quadraticCurveTo(1010, 575, 1085, 578); ctx.stroke();
+    ctx.setLineDash([]);
+    drawIslet(ctx, 1152, 578, 0.82, phase, dock.id === 'ember' ? 'ember' : 'gull');
+  }
+
+  // Big friendly head, clear of the price board.
+  ctx.save();
+  ctx.translate(950, 198); ctx.scale(1.22, 1.22); ctx.translate(-TURTLE_HEAD.x, -TURTLE_HEAD.y);
+  drawTurtleHead(ctx, phase);
+  ctx.restore();
+
+  // Hero trader in the west aisle with her gold ring and marker.
+  if (player) {
+    const hx = 198, hy = 462;
+    ellipse(ctx, hx, hy + 30, 38, 14, 0, 'rgba(244,197,66,0.5)');
+    ctx.strokeStyle = '#f4c542'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(hx, hy + 30, 38, 14, 0, 0, Math.PI * 2); ctx.stroke();
+    drawCharacter(ctx, hx, hy, {
+      coat: '#ff3860', hat: '#ffd93b', scale: 1.4, player: true,
+      walkPhase: player.walkPhase, walking: player.walking, dir: player.dir,
+    });
+    const bounce = Math.sin(phase * 5) * 5;
+    ctx.save();
+    ctx.translate(hx, hy - 82 + bounce);
+    ctx.beginPath();
+    ctx.moveTo(0, -13); ctx.lineTo(10, 0); ctx.lineTo(0, 13); ctx.lineTo(-10, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#ffd93b'; ctx.fill();
+    ctx.strokeStyle = '#8a5a10'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.restore();
+  }
+}
+
 // ---- the whole world ---------------------------------------------------------------
 export function drawWorld(ctx, view) {
+  if (view.overview) { drawOverview(ctx, view); return; }
   const {
     phase = 0, heading = 1, minute = 0, player, bubbleMerchantIds = [],
     bellGlow = false, bigArrows = false, dock = null, dockSecondsLeft = 0,

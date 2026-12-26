@@ -34,6 +34,7 @@ const state = {
   mode: 'foot',               // 'foot' on the shell, 'boat' in the sea ring
   tradeMerchant: null,
   mapOpen: false,
+  overview: false,          // V: zoomed-out turtle chart view
   toast: '',
   toastSeconds: 0,
   elapsed: 0,
@@ -80,6 +81,7 @@ function stageShot(name) {
   state.questsDone = 2;
   if (name === 'cover') {
     m.heading = 1; m.dockSecondsLeft = 42;
+    state.overview = true;
     state.player = { x: 560, y: 408, dir: 1, walking: true, walkPhase: 1.1 };
   } else if (name === 'steer') {
     m.heading = 2; m.dockSecondsLeft = 71;
@@ -212,10 +214,12 @@ addEventListener('keydown', (e) => {
     doSteer(state.market.heading - 1);
   }
   if (k === 'm') { state.mapOpen = !state.mapOpen; state.tradeMerchant = null; blip(560); }
+  if (k === 'v' && !state.tradeMerchant) { state.overview = !state.overview; blip(620); }
   if (k === 'escape') { state.mapOpen = false; state.tradeMerchant = null; }
-  if (state.tradeMerchant && ['1', '2', '3'].includes(k)) {
-    const shelf = merchantShelf(state.tradeMerchant, state.market.heading, minute());
-    const row = shelf[Number(k) - 1];
+  const digit = e.code && e.code.startsWith('Digit') ? e.code.slice(5) : k;
+  if (state.tradeMerchant && ['1', '2', '3'].includes(digit)) {
+    const shelf = merchantShelf(state.tradeMerchant, state.market.heading, minute(), state.market.dockSecondsLeft);
+    const row = shelf[Number(digit) - 1];
     if (row) {
       const receipt = trade(state, state.tradeMerchant, row.good.id, e.shiftKey ? 'sell' : 'buy', minute());
       if (receipt) { toast(receipt); chime(); }
@@ -526,22 +530,22 @@ function drawCargoBar() {
   }
 }
 
-function drawBannerAndToast(phase) {
+function drawBannerAndToast(phase, top = 66) {
   const m = state.market;
   if (m.bannerSeconds > 0 && m.banner) {
     ctx.font = 'bold 20px Georgia, serif';
     const w = ctx.measureText(m.banner).width + 56;
-    plaque(ctx, (VIEW_W - w) / 2, 66, w, 42, '#a82e1c');
+    plaque(ctx, (VIEW_W - w) / 2, top, w, 42, '#a82e1c');
     ctx.fillStyle = '#ffe9a8';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(m.banner, VIEW_W / 2, 88);
+    ctx.fillText(m.banner, VIEW_W / 2, top + 22);
   } else if (state.toastSeconds > 0 && state.toast) {
     ctx.font = 'bold 16.5px Georgia, serif';
     const w = Math.min(880, ctx.measureText(state.toast).width + 48);
-    plaque(ctx, (VIEW_W - w) / 2, 66, w, 38, '#14486e');
+    plaque(ctx, (VIEW_W - w) / 2, top, w, 38, '#14486e');
     ctx.fillStyle = '#fff6e0';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(state.toast, VIEW_W / 2, 86);
+    ctx.fillText(state.toast, VIEW_W / 2, top + 20);
   }
   if (!shotMode && !state.tradeMerchant && !state.mapOpen) {
     ctx.fillStyle = 'rgba(20,50,60,0.72)';
@@ -549,7 +553,7 @@ function drawBannerAndToast(phase) {
     ctx.fillStyle = '#fff6e0';
     ctx.font = 'bold 13.5px Georgia, serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('WASD walk \u00B7 E trade / boat / bell \u00B7 Q+E at bell steers \u00B7 click compass \u00B7 M map', 640, 626);
+    ctx.fillText('WASD walk \u00B7 E trade / boat / bell \u00B7 Q+E at bell steers \u00B7 click compass \u00B7 M map \u00B7 V overview', 640, 626);
   }
   // Interaction prompt floating over the player.
   if (!shotMode && !state.tradeMerchant && !state.mapOpen) {
@@ -605,7 +609,7 @@ function drawTradePanel() {
   ctx.fillStyle = '#ffe9a8';
   ctx.fillText(`swimming ${HEADING_WORDS[state.market.heading]}`, x + w - 28, y + 66);
 
-  const shelf = merchantShelf(m, state.market.heading, minute());
+  const shelf = merchantShelf(m, state.market.heading, minute(), state.market.dockSecondsLeft);
   shelf.forEach((row, i) => {
     const ry = y + 128 + i * 104;
     roundedRect(ctx, x + 24, ry, w - 48, 92, 12);
@@ -794,10 +798,142 @@ function drawMapOverlay(phase) {
   ctx.fillText('Dashed red: trade route \u00B7 Gold ring: dock alongside now \u00B7 Dots: the 5 districts \u00B7 M / Esc closes', x + w / 2, y + h - 34);
 }
 
+// ---- overview HUD: slim strips so the turtle owns the frame ----------------------
+function drawOverviewPriceBoard() {
+  const x = 1048, y = 86, w = 222, h = 254;
+  panel(x, y, w, h, `PRICE BOARD \u00B7 ${HEADING_NAMES[state.market.heading]} WATERS`, '#7a2d16');
+  let ry = y + 52;
+  for (const { good, price, trend } of boardGoods(state.market.heading, minute()).slice(0, 6)) {
+    drawGoodIcon(ctx, good, x + 20, ry, 11);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#2c2118';
+    ctx.font = 'bold 13px Georgia, serif';
+    const priceText = `${price}g`;
+    const priceRight = x + w - 52;
+    const nameMax = priceRight - ctx.measureText(priceText).width - 10 - (x + 36);
+    let name = good.name;
+    while (name.length > 4 && ctx.measureText(`${name}\u2026`).width > nameMax) name = name.slice(0, -1);
+    if (name !== good.name) name = `${name.trimEnd()}\u2026`;
+    ctx.fillText(name, x + 36, ry);
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 14.5px Georgia, serif';
+    ctx.fillText(priceText, priceRight, ry);
+    ctx.fillStyle = trend.direction === 'up' ? '#2f8a44' : trend.direction === 'down' ? '#d8432b' : '#8a7a5c';
+    ctx.font = 'bold 13px Georgia, serif';
+    const arrow = trend.direction === 'up' ? '\u25B2' : trend.direction === 'down' ? '\u25BC' : '\u25CF';
+    ctx.fillText(`${arrow}${Math.abs(trend.pct)}%`, x + w - 8, ry);
+    ry += 31;
+  }
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#7a6a4c';
+  ctx.font = 'italic 12.5px Georgia, serif';
+  ctx.fillText('turn her, move the market', x + w / 2, y + h - 15);
+}
+
+function drawOverviewHud() {
+  drawTitlePlaque();
+  drawCompass();
+  // Dock countdown plaque, top-right in open sea.
+  const m = state.market;
+  const dock = m.dockSecondsLeft > 0 ? dockForHeading(m.heading) : null;
+  plaque(ctx, 898, 10, 370, 64, '#a82e1c');
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffe9a8';
+  ctx.font = 'bold 21px Georgia, serif';
+  if (dock) {
+    const mins = Math.floor(m.dockSecondsLeft / 60);
+    const secs = String(Math.floor(m.dockSecondsLeft % 60)).padStart(2, '0');
+    ctx.fillText(`${dock.name} drifts in ${mins}:${secs}`, 1083, 32);
+  } else {
+    ctx.fillText('OPEN SEA \u2014 NO DOCK ALONGSIDE', 1083, 32);
+  }
+  ctx.fillStyle = '#fff6e0';
+  ctx.font = 'bold 13.5px Georgia, serif';
+  ctx.fillText('ring the Harbor Bell \u00B7 steer her \u00B7 prices move', 1083, 58);
+  drawOverviewPriceBoard();
+
+  // Bottom strip, leaving the bottom-left sea open for the wake.
+  const x = 322, y = 634, w = 946, h = 74;
+  panel(x, y, w, h, null);
+  ctx.beginPath(); ctx.arc(x + 34, y + 32, 17, 0, Math.PI * 2);
+  ctx.fillStyle = '#f4c542'; ctx.fill();
+  ctx.strokeStyle = '#b07a10'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#8a5a10';
+  ctx.font = 'bold 19px Georgia, serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('g', x + 34, y + 33);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#2c2118';
+  ctx.font = 'bold 24px Georgia, serif';
+  ctx.fillText(`${state.gold.toLocaleString('en-US')}g`, x + 60, y + 24);
+  ctx.font = 'bold 12.5px Georgia, serif';
+  ctx.fillStyle = '#7a6a4c';
+  ctx.fillText(`goal ${GOLD_GOAL.toLocaleString('en-US')}g \u00B7 DAY ${m.day} \u00B7 ${state.questsDone} quests`, x + 60, y + 50);
+  // Cargo icons.
+  const owned = GOODS.filter((g) => (state.inventory[g.id] ?? 0) > 0).slice(0, 7);
+  ctx.fillStyle = '#7a4a21';
+  ctx.font = 'bold 13px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('CARGO', x + 268, y + h / 2);
+  owned.forEach((good, i) => {
+    const sx = x + 298 + i * 46;
+    roundedRect(ctx, sx, y + 10, 42, 54, 8);
+    ctx.fillStyle = '#f7ead0'; ctx.fill();
+    ctx.strokeStyle = '#c9a55e'; ctx.lineWidth = 2; ctx.stroke();
+    drawGoodIcon(ctx, good, sx + 21, y + 29, 12);
+    ctx.fillStyle = '#2c2118';
+    ctx.font = 'bold 13.5px Georgia, serif';
+    ctx.fillText(`x${state.inventory[good.id]}`, sx + 21, y + 52);
+  });
+  // First harbor quest, summarised.
+  const qx = x + 636;
+  ctx.strokeStyle = 'rgba(138,90,51,0.4)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(qx - 14, y + 10); ctx.lineTo(qx - 14, y + h - 10); ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#14486e';
+  ctx.font = 'bold 13px Georgia, serif';
+  ctx.fillText(`\u2693 QUESTS \u00B7 ${m.quests.filter((q) => !q.done).length} open`, qx, y + 16);
+  const open = m.quests.find((q) => !q.done);
+  if (open) {
+    const status = questStatus(open, m, state.inventory);
+    ctx.fillStyle = '#2c2118';
+    ctx.font = 'bold 13px Georgia, serif';
+    wrapText(open.text, qx, y + 36, 292, 15, 2);
+    ctx.fillStyle = status === 'ready' ? '#2f8a44' : status === 'scarce' ? '#d8432b' : '#8a5a10';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${status === 'ready' ? '\u2713 deliver now!' : `cargo ${state.inventory[open.want] ?? 0}/${open.qty}`} \u00B7 +${open.reward}g`, x + w - 14, y + 16);
+    ctx.textAlign = 'left';
+  }
+  if (!shotMode) {
+    ctx.fillStyle = 'rgba(20,50,60,0.72)';
+    roundedRect(ctx, 12, 676, 296, 30, 15); ctx.fill();
+    ctx.fillStyle = '#fff6e0';
+    ctx.font = 'bold 13px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('V close view \u00B7 click compass to steer \u00B7 M map', 160, 692);
+  }
+}
+
 // ---- frame ----------------------------------------------------------------------------
 function draw(phase) {
   state.clickZones = [];
   const m = state.market;
+  if (state.overview) {
+    drawWorld(ctx, {
+      overview: true,
+      phase,
+      heading: m.heading,
+      minute: minute(),
+      player: state.player,
+      dock: m.dockSecondsLeft > 0 ? dockForHeading(m.heading) : null,
+      dockSecondsLeft: m.dockSecondsLeft,
+    });
+    drawOverviewHud();
+    drawBannerAndToast(phase, 88);
+    drawTradePanel();
+    drawMapOverlay(phase);
+    return;
+  }
   const dock = m.dockSecondsLeft > 0 ? dockForHeading(m.heading) : null;
   const target = questTargetMerchant();
   drawWorld(ctx, {

@@ -73,13 +73,14 @@ export function dockForHeading(heading) {
 }
 
 // Islanders pay a premium for their specialty while their dock is alongside.
-export function dockPremium(good, heading) {
+export function dockPremium(good, heading, dockSecondsLeft = Infinity) {
+  if (dockSecondsLeft <= 0) return 1; // the island has drifted astern
   const dock = dockForHeading(heading);
   return dock && dock.specialty === good.id ? 2.1 : 1;
 }
 
-export function sellPriceOf(good, heading, minute = 0) {
-  return Math.max(1, Math.round(priceOf(good, heading, minute) * 0.92 * dockPremium(good, heading)));
+export function sellPriceOf(good, heading, minute = 0, dockSecondsLeft = Infinity) {
+  return Math.max(1, Math.round(priceOf(good, heading, minute) * 0.92 * dockPremium(good, heading, dockSecondsLeft)));
 }
 
 // Fresh market state: heading, dock countdown, day clock, three quests.
@@ -174,7 +175,7 @@ export function trade(state, merchant, goodId, side, minute = 0) {
     return `Bought ${good.name} for ${price}g`;
   }
   if ((state.inventory[goodId] ?? 0) < 1) return null;
-  const price = sellPriceOf(good, state.market.heading, minute);
+  const price = sellPriceOf(good, state.market.heading, minute, state.market.dockSecondsLeft);
   state.inventory[goodId] -= 1;
   state.gold += price;
   state.earned += price;
@@ -182,13 +183,13 @@ export function trade(state, merchant, goodId, side, minute = 0) {
 }
 
 // What a merchant's panel lists: their three specialties with live prices.
-export function merchantShelf(merchant, heading, minute = 0) {
+export function merchantShelf(merchant, heading, minute = 0, dockSecondsLeft = Infinity) {
   return merchant.stock.map((id) => {
     const good = goodById(id);
     return {
       good,
       buy: priceOf(good, heading, minute),
-      sell: sellPriceOf(good, heading, minute),
+      sell: sellPriceOf(good, heading, minute, dockSecondsLeft),
       trend: priceTrend(good, heading, minute),
     };
   });
