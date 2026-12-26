@@ -908,7 +908,12 @@ function drawOverviewFlipper(ctx, x, y, len, wid, rot, phase) {
   ctx.quadraticCurveTo(len * 0.2, wid * 0.72, -14, 0);
   ctx.closePath();
   ctx.fillStyle = SKIN; ctx.fill();
-  ctx.strokeStyle = '#1e5c3a'; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.strokeStyle = '#0f4526'; ctx.lineWidth = 9; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.strokeStyle = 'rgba(15,69,38,0.45)'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(len * 0.08, wid * 0.34);
+  ctx.quadraticCurveTo(len * 0.5, wid * 0.62, len * 0.9, wid * 0.08);
+  ctx.stroke();
   ellipse(ctx, len * 0.42, -wid * 0.3, len * 0.26, wid * 0.3, -0.1, 'rgba(124,199,154,0.75)');
   ctx.fillStyle = 'rgba(30,92,58,0.6)';
   for (const [sx, sy, sr] of [[0.3, 0.15, 11], [0.55, -0.2, 9], [0.74, 0.18, 8], [0.45, 0.45, 7]]) {
@@ -920,9 +925,12 @@ function drawOverviewFlipper(ctx, x, y, len, wid, rot, phase) {
   ctx.restore();
 }
 
-function drawOverviewStall(ctx, m, x, y, awning, phase) {
+function drawOverviewStall(ctx, m, x, y, awning, phase, slot = 0) {
   // Coloured rug so each stall sits in its own countable patch.
-  ellipse(ctx, x, y + 34, 66, 17, 0, 'rgba(190,140,70,0.35)');
+  ellipse(ctx, x, y + 34, 68, 18, 0, 'rgba(190,140,70,0.4)');
+  ellipse(ctx, x, y + 34, 58, 14, 0, `${awning}55`);
+  ctx.strokeStyle = 'rgba(122,74,33,0.55)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(x, y + 34, 58, 14, 0, 0, Math.PI * 2); ctx.stroke();
   // Merchant behind the counter, head clear under the awning.
   drawCharacter(ctx, x, y + 4, {
     coat: m.coat, hat: m.hat, scale: 1.22, walkPhase: phase * 2 + m.x,
@@ -939,7 +947,22 @@ function drawOverviewStall(ctx, m, x, y, awning, phase) {
   for (let i = 0; i < 5; i++) ctx.fillRect(x - 42 + i * 21, y + 22, 3, 14);
   m.stock.forEach((id, i) => {
     drawGoodIcon(ctx, goodById(id), x - 32 + i * 32, y + 2, 12);
+    // A second, smaller pile behind each good so the counter feels stocked.
+    drawGoodIcon(ctx, goodById(id), x - 22 + i * 32, y - 6, 8);
   });
+  // Hanging price tag + dyed cloth strip on the counter front (no extra
+  // awning, so the twelve-stall count stays unambiguous).
+  ctx.fillStyle = CREAM;
+  roundedRect(ctx, x - 13, y + 19, 26, 15, 3); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,58,30,0.7)'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = awning;
+  ctx.beginPath(); ctx.arc(x, y + 26.5, 4.2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = awning;
+  const stripLen = 13 + (slot % 3) * 5;
+  ctx.fillRect(x - 50, y + 19, 9, stripLen);
+  ctx.fillRect(x + 41, y + 19, 9, 21 - (slot % 3) * 4);
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillRect(x - 50, y + 25, 9, 3); ctx.fillRect(x + 41, y + 25, 9, 3);
   // One big striped awning per merchant, each a different colour, with a
   // dark outline and scalloped edge so the twelve read as twelve.
   for (let i = 0; i < 6; i++) {
@@ -961,10 +984,43 @@ function drawOverviewStall(ctx, m, x, y, awning, phase) {
     ctx.fillStyle = i % 2 ? CREAM : awning; ctx.fill();
     ctx.strokeStyle = 'rgba(60,36,16,0.55)'; ctx.lineWidth = 2; ctx.stroke();
   }
-  // Crate and barrel flanking the counter.
+  // Crate, barrel, sack and a basket of the stall's first good flanking
+  // the counter; the stack height varies so stalls stop looking cloned.
   ctx.fillStyle = '#a8763f'; ctx.fillRect(x + 56, y + 18, 20, 18);
   ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 2; ctx.strokeRect(x + 56, y + 18, 20, 18);
+  ctx.beginPath(); ctx.moveTo(x + 56, y + 18); ctx.lineTo(x + 76, y + 36);
+  ctx.moveTo(x + 76, y + 18); ctx.lineTo(x + 56, y + 36); ctx.stroke();
+  if (slot % 2 === 0) {
+    ctx.fillStyle = '#c08a4a'; ctx.fillRect(x + 59, y + 2, 15, 15);
+    ctx.strokeRect(x + 59, y + 2, 15, 15);
+    drawGoodIcon(ctx, goodById(m.stock[1]), x + 66, y - 3, 8);
+  }
   ellipse(ctx, x - 64, y + 26, 10, 12, 0, '#96683a');
+  ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(x - 64, y + 21, 10, 3.6, 0, 0, Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(x - 64, y + 30, 10, 3.6, 0, 0, Math.PI); ctx.stroke();
+  if (slot % 3 !== 1) {
+    // Grain sack with a tied neck, tucked against the barrel.
+    ellipse(ctx, x - 66, y + 8, 9, 11, 0.15, '#d9b878');
+    ctx.fillStyle = '#b08d4f'; ctx.fillRect(x - 70, y - 6, 8, 5);
+  }
+  // Basket of produce at the counter's left foot.
+  ctx.beginPath();
+  ctx.moveTo(x - 48, y + 30); ctx.lineTo(x - 28, y + 30);
+  ctx.lineTo(x - 32, y + 42); ctx.lineTo(x - 44, y + 42);
+  ctx.closePath(); ctx.fillStyle = '#a8763f'; ctx.fill();
+  const basketGood = goodById(m.stock[0]);
+  for (const [dx, dy] of [[-43, 27], [-37, 24], [-31, 27]]) {
+    ellipse(ctx, x + dx, y + dy, 5, 5, 0, basketGood.color);
+    ellipse(ctx, x + dx - 1.6, y + dy - 1.6, 1.7, 1.7, 0, 'rgba(255,255,255,0.65)');
+  }
+  // One small lantern hanging from the awning's right corner.
+  const sway = Math.sin(phase * 2.2 + slot * 1.7) * 2;
+  ctx.strokeStyle = 'rgba(90,58,30,0.85)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x + 56, y - 40); ctx.lineTo(x + 56 + sway, y - 28); ctx.stroke();
+  ellipse(ctx, x + 56 + sway, y - 20, 11, 11, 0, 'rgba(255,210,90,0.35)');
+  ellipse(ctx, x + 56 + sway, y - 20, 6.5, 8, 0, slot % 2 ? '#ffcf4d' : '#ff7d6b');
+  ctx.fillStyle = '#7d5608'; ctx.fillRect(x + 52 + sway, y - 30, 8, 3.4);
 }
 
 function drawRimPlaque(ctx, x, y, text, color, rot = 0) {
@@ -978,6 +1034,147 @@ function drawRimPlaque(ctx, x, y, text, color, rot = 0) {
   ctx.restore();
 }
 
+// Festival bunting strung across an aisle: sagging cord, triangle flags.
+function drawOverviewBunting(ctx, x1, y1, x2, y2, phase, seed = 0) {
+  const cols = ['#e23b2e', '#f4c542', '#37a6d9', '#7cc24a', '#e84a7f', '#b06fc9', '#ff7d6b'];
+  ctx.strokeStyle = 'rgba(90,58,30,0.8)'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(x1, y1);
+  ctx.quadraticCurveTo((x1 + x2) / 2, Math.max(y1, y2) + 30, x2, y2); ctx.stroke();
+  const n = Math.max(6, Math.round(Math.hypot(x2 - x1, y2 - y1) / 34));
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n;
+    const fx = x1 + (x2 - x1) * t;
+    const fy = y1 + (y2 - y1) * t + Math.sin(t * Math.PI) * 14
+      + Math.sin(phase * 2.6 + i * 1.3 + seed) * 1.6;
+    ctx.beginPath();
+    ctx.moveTo(fx - 9, fy); ctx.lineTo(fx + 9, fy); ctx.lineTo(fx, fy + 14);
+    ctx.closePath(); ctx.fillStyle = cols[(i + seed) % cols.length]; ctx.fill();
+    ctx.strokeStyle = 'rgba(90,58,30,0.35)'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+}
+
+// Lantern string down a vertical alley between stall columns.
+function drawOverviewLanterns(ctx, x, y1, y2, phase, seed = 0) {
+  const cols = ['#ffcf4d', '#ff7d6b', '#e84a7f', '#7cc24a', '#37a6d9'];
+  ctx.strokeStyle = 'rgba(90,58,30,0.75)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x, y1);
+  ctx.quadraticCurveTo(x + 16, (y1 + y2) / 2, x, y2); ctx.stroke();
+  const n = 5;
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n;
+    const lx = x + Math.sin(t * Math.PI) * 12 + Math.sin(phase * 2.4 + i * 1.8 + seed) * 1.6;
+    const ly = y1 + (y2 - y1) * t + 8;
+    ellipse(ctx, lx, ly, 12, 12, 0, 'rgba(255,210,90,0.32)');
+    ellipse(ctx, lx, ly, 6.5, 8.5, 0, cols[(i + seed) % cols.length]);
+    ctx.fillStyle = '#7d5608'; ctx.fillRect(lx - 3, ly - 12, 6, 3.4);
+  }
+}
+
+// Flowering bush / planter used along the rim and in alley gaps.
+function drawOverviewBush(ctx, x, y, s = 1, flower = '#e84a7f') {
+  shadow(ctx, x, y + 9 * s, 17 * s);
+  ellipse(ctx, x, y, 17 * s, 12 * s, 0, '#2f8a44');
+  ellipse(ctx, x - 10 * s, y + 3 * s, 11 * s, 8.5 * s, 0, '#3d9b4f');
+  ellipse(ctx, x + 11 * s, y + 3 * s, 11 * s, 8.5 * s, 0, '#57b96a');
+  ctx.fillStyle = flower;
+  for (const [dx, dy] of [[-11, -3], [-3, -8], [6, -6], [13, 0], [0, 2], [-7, 5]]) {
+    ctx.beginPath(); ctx.arc(x + dx * s, y + dy * s, 3.1 * s, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = '#fff6e0';
+  for (const [dx, dy] of [[-3, -8], [6, -6], [0, 2]]) {
+    ctx.beginPath(); ctx.arc(x + dx * s, y + dy * s, 1.3 * s, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// Mini lighthouse on the west rim inside the shell — a vertical landmark
+// with no awning, so it never joins the twelve-stall count.
+function drawOverviewLighthouse(ctx, x, y, phase) {
+  shadow(ctx, x, y + 52, 26, 9);
+  const beam = -0.5 + Math.sin(phase * 0.8) * 0.35;
+  ctx.save();
+  ctx.translate(x, y - 52); ctx.rotate(beam);
+  const g = ctx.createLinearGradient(0, 0, -150, 0);
+  g.addColorStop(0, 'rgba(255,240,170,0.38)');
+  g.addColorStop(1, 'rgba(255,240,170,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-150, -22); ctx.lineTo(-150, 22);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = i % 2 ? '#d8432b' : CREAM;
+    const yy = y + 52 - i * 24, wBot = 16 - i * 1.7, wTop = 14.3 - i * 1.7;
+    ctx.beginPath();
+    ctx.moveTo(x - wBot, yy); ctx.lineTo(x + wBot, yy);
+    ctx.lineTo(x + wTop, yy - 24); ctx.lineTo(x - wTop, yy - 24);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(90,58,30,0.45)'; ctx.lineWidth = 1.6; ctx.stroke();
+  }
+  ctx.fillStyle = '#ffe9a8'; ctx.fillRect(x - 4.5, y + 6, 9, 11);
+  ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 1.8; ctx.strokeRect(x - 4.5, y + 6, 9, 11);
+  ctx.fillStyle = '#2c2118'; ctx.fillRect(x - 11, y - 60, 22, 15);
+  ellipse(ctx, x, y - 52, 7, 6.4, 0, '#ffe9a8');
+  ctx.beginPath(); ctx.moveTo(x - 14, y - 60); ctx.lineTo(x, y - 76); ctx.lineTo(x + 14, y - 60);
+  ctx.closePath(); ctx.fillStyle = '#d8432b'; ctx.fill();
+  ctx.strokeStyle = 'rgba(90,58,30,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+  ellipse(ctx, x, y - 78, 3.6, 3.6, 0, '#f4c542');
+  ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 5, y + 36, 10, 16);
+  // Rocks and crates at its foot.
+  ellipse(ctx, x - 20, y + 50, 12, 7, 0, '#9a8a72');
+  ellipse(ctx, x + 19, y + 52, 10, 6, 0, '#b8a888');
+  ctx.fillStyle = '#a8763f'; ctx.fillRect(x + 14, y + 34, 15, 14);
+  ctx.strokeStyle = WOOD_DARK; ctx.strokeRect(x + 14, y + 34, 15, 14);
+}
+
+// The Harbor Bell upgraded to a mini bell tower in the central alley:
+// stone base, two posts and a flat beam (again, no awning roof).
+function drawOverviewBellTower(ctx, x, y, phase) {
+  ellipse(ctx, x, y + 40, 44, 14, 0, 'rgba(244,197,66,0.4)');
+  ctx.strokeStyle = '#f4c542'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.ellipse(x, y + 40, 44, 14, 0, 0, Math.PI * 2); ctx.stroke();
+  shadow(ctx, x, y + 42, 34, 10);
+  ctx.fillStyle = '#b8a888';
+  ctx.beginPath();
+  ctx.moveTo(x - 26, y + 42); ctx.lineTo(x + 26, y + 42);
+  ctx.lineTo(x + 20, y + 16); ctx.lineTo(x - 20, y + 16);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,70,40,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 23, y + 29); ctx.lineTo(x + 23, y + 29); ctx.stroke();
+  ctx.fillStyle = '#5a3a1e';
+  ctx.beginPath(); ctx.arc(x, y + 42, 9, Math.PI, 0); ctx.fill();
+  ctx.fillRect(x - 9, y + 33, 18, 9);
+  ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - 20, y + 18); ctx.lineTo(x - 20, y - 34); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 20, y + 18); ctx.lineTo(x + 20, y - 34); ctx.stroke();
+  ctx.fillStyle = WOOD;
+  ctx.fillRect(x - 30, y - 42, 60, 9);
+  ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 2.2; ctx.strokeRect(x - 30, y - 42, 60, 9);
+  // Pennant on top, streaming with the swim.
+  ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x, y - 42); ctx.lineTo(x, y - 62); ctx.stroke();
+  const flap = Math.sin(phase * 4) * 3;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 62); ctx.lineTo(x + 26, y - 56 + flap); ctx.lineTo(x, y - 49);
+  ctx.closePath(); ctx.fillStyle = '#d8432b'; ctx.fill();
+  // The great bell, swinging with the swell.
+  const swing = Math.sin(phase * 1.7) * 0.14;
+  ctx.save();
+  ctx.translate(x, y - 33); ctx.rotate(swing);
+  ctx.beginPath();
+  ctx.moveTo(-7, 0); ctx.quadraticCurveTo(-18, 16, -19, 30);
+  ctx.lineTo(19, 30); ctx.quadraticCurveTo(18, 16, 7, 0);
+  ctx.closePath(); ctx.fillStyle = '#f4c542'; ctx.fill();
+  ctx.strokeStyle = '#8a5a10'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#b07a10'; ctx.fillRect(-20, 28, 40, 6);
+  ellipse(ctx, -6, 12, 4, 9, 0.2, 'rgba(255,255,255,0.55)');
+  ellipse(ctx, 0, 39, 5.5, 5.5, 0, '#8a5a10');
+  ctx.restore();
+  // Rope down the side post.
+  ctx.strokeStyle = '#8a5a33'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(x + 20, y - 30);
+  ctx.quadraticCurveTo(x + 27, y, x + 23, y + 24); ctx.stroke();
+  ellipse(ctx, x + 23, y + 27, 4, 5, 0, '#a8763f');
+}
+
 function drawOverview(ctx, view) {
   const { phase = 0, heading = 1, dock = null, player } = view;
   const S = OV_SHELL;
@@ -985,19 +1182,31 @@ function drawOverview(ctx, view) {
 
   // Bold white wake streaming astern to the bottom-left corner.
   ctx.lineCap = 'round';
-  for (let i = 0; i < 4; i++) {
-    ctx.strokeStyle = `rgba(255,255,255,${0.9 - i * 0.16})`;
-    ctx.lineWidth = 26 - i * 4;
+  for (let i = 0; i < 5; i++) {
+    ctx.strokeStyle = `rgba(255,255,255,${0.95 - i * 0.15})`;
+    ctx.lineWidth = 34 - i * 5;
     ctx.beginPath();
-    ctx.moveTo(210 - i * 26, 500 + i * 30);
-    ctx.quadraticCurveTo(110 - i * 18, 600 + i * 22, 6, 700 - i * 8);
+    ctx.moveTo(215 - i * 24, 495 + i * 30);
+    ctx.quadraticCurveTo(108 - i * 16, 600 + i * 22, 2, 702 - i * 8);
     ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 13;
-  ctx.beginPath(); ctx.moveTo(330, 600); ctx.quadraticCurveTo(210, 678, 60, 716); ctx.stroke();
-  for (const [x, y, r] of [[150, 560, 34], [95, 625, 40], [45, 685, 34], [235, 630, 30], [150, 685, 32]]) {
-    ellipse(ctx, x, y + Math.sin(phase * 2.4 + x) * 2.5, r, r * 0.42, -0.55, 'rgba(255,255,255,0.7)');
-    ellipse(ctx, x - r * 0.3, y - 5, r * 0.55, r * 0.26, -0.55, 'rgba(255,255,255,0.85)');
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 18;
+  ctx.beginPath(); ctx.moveTo(335, 598); ctx.quadraticCurveTo(210, 680, 52, 718); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 11;
+  ctx.beginPath(); ctx.moveTo(420, 632); ctx.quadraticCurveTo(300, 700, 150, 720); ctx.stroke();
+  // Foam chevrons marching astern so the swim direction reads instantly.
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 10; ctx.lineJoin = 'round';
+  for (const [x, y, s] of [[205, 552, 30], [150, 608, 36], [92, 662, 42], [300, 640, 30], [215, 688, 34]]) {
+    const bob = Math.sin(phase * 2.4 + x) * 3;
+    ctx.beginPath();
+    ctx.moveTo(x + s * 0.55, y - s * 0.62 + bob);
+    ctx.lineTo(x - s * 0.45, y + bob);
+    ctx.lineTo(x + s * 0.55, y + s * 0.62 + bob);
+    ctx.stroke();
+  }
+  for (const [x, y, r] of [[150, 560, 38], [95, 625, 44], [45, 685, 38], [235, 630, 34], [150, 685, 36], [265, 575, 28]]) {
+    ellipse(ctx, x, y + Math.sin(phase * 2.4 + x) * 2.5, r, r * 0.42, -0.55, 'rgba(255,255,255,0.75)');
+    ellipse(ctx, x - r * 0.3, y - 5, r * 0.55, r * 0.26, -0.55, 'rgba(255,255,255,0.9)');
   }
 
   // Tail astern.
@@ -1059,15 +1268,48 @@ function drawOverview(ctx, view) {
   ctx.ellipse(S.cx, S.cy, S.rx - 34, S.ry - 34, S.tilt, 0, Math.PI * 2);
   ctx.clip();
   const tints = [
-    [430, 252, 280, 105, '#f6d9a8'], [700, 300, 200, 140, '#ecd9f2'],
-    [300, 450, 200, 155, '#cfe8ef'], [510, 520, 240, 100, '#dcf0c2'],
-    [740, 470, 180, 135, '#fbeec4'],
+    [430, 252, 285, 108, '#f3cd8d'], [705, 295, 205, 145, '#e2c6ef'],
+    [295, 450, 205, 160, '#b7dde8'], [510, 525, 245, 102, '#c8e8a8'],
+    [745, 470, 185, 140, '#f7df9e'],
   ];
   for (const [x, y, rx, ry, c] of tints) ellipse(ctx, x, y, rx, ry, S.tilt, c);
-  ctx.fillStyle = 'rgba(227,200,143,0.85)';
-  ctx.fillRect(150, 302, 720, 30);
-  ctx.fillRect(150, 427, 720, 30);
-  ctx.fillRect(495, 170, 30, 420);
+  // Stone aisles between the stall rows and down the middle.
+  ctx.fillStyle = 'rgba(219,188,128,0.95)';
+  ctx.fillRect(140, 300, 740, 34);
+  ctx.fillRect(140, 425, 740, 34);
+  ctx.fillRect(493, 160, 34, 440);
+  ctx.fillRect(333, 175, 34, 410);
+  ctx.fillRect(653, 175, 34, 410);
+  // Cobble speckle on the aisles (fixed pattern, no randomness per frame).
+  ctx.fillStyle = 'rgba(160,125,70,0.5)';
+  for (let x = 158; x < 868; x += 26) {
+    for (const y of [309, 325, 434, 450]) {
+      ctx.beginPath(); ctx.ellipse(x + ((y * 7) % 13), y, 7, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  for (let y = 182; y < 588; y += 26) {
+    for (const x of [502, 518, 342, 358, 662, 678]) {
+      ctx.beginPath(); ctx.ellipse(x, y + ((x * 5) % 11), 3.6, 7, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // Dyed festival runners down the two horizontal aisles.
+  for (const [y, c] of [[313, '#c93b4e'], [438, '#2b7f8f']]) {
+    ctx.fillStyle = c;
+    ctx.fillRect(185, y, 660, 9);
+    ctx.fillStyle = 'rgba(255,246,224,0.85)';
+    for (let x = 198; x < 838; x += 30) {
+      ctx.beginPath();
+      ctx.moveTo(x, y + 1.5); ctx.lineTo(x + 7, y + 4.5); ctx.lineTo(x, y + 7.5); ctx.lineTo(x - 7, y + 4.5);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  // Scattered petals / confetti on the sandy ground between stalls.
+  const petalCols = ['rgba(232,74,127,0.55)', 'rgba(244,197,66,0.6)', 'rgba(55,166,217,0.5)', 'rgba(124,194,74,0.55)'];
+  for (let i = 0; i < 90; i++) {
+    const px = 170 + ((i * 137) % 680), py = 185 + ((i * 89) % 395);
+    ctx.fillStyle = petalCols[i % petalCols.length];
+    ctx.beginPath(); ctx.ellipse(px, py, 4.2, 2.4, i * 0.7, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 
   // Palms at the rim corners — greenery without extra roofs.
@@ -1075,23 +1317,82 @@ function drawOverview(ctx, view) {
   drawTree(ctx, { x: 842, y: 278, s: 0.9, palm: true });
   drawTree(ctx, { x: 208, y: 548, s: 0.9, palm: false });
   drawTree(ctx, { x: 812, y: 532, s: 0.9, palm: true });
+  // Small trees tucked into the vertical alleys between stall columns,
+  // drawn before the stalls so canopies peek out without hiding awnings.
+  drawTree(ctx, { x: 350, y: 248, s: 0.58, palm: false });
+  drawTree(ctx, { x: 670, y: 248, s: 0.58, palm: true });
+  drawTree(ctx, { x: 350, y: 498, s: 0.58, palm: true });
+  drawTree(ctx, { x: 670, y: 498, s: 0.58, palm: false });
+  drawTree(ctx, { x: 510, y: 198, s: 0.52, palm: false });
+  // Flowering bushes along the inner rim and alley mouths.
+  drawOverviewBush(ctx, 255, 190, 0.95, '#e84a7f');
+  drawOverviewBush(ctx, 770, 205, 0.9, '#f4c542');
+  drawOverviewBush(ctx, 845, 365, 0.95, '#e84a7f');
+  drawOverviewBush(ctx, 300, 565, 1, '#ff7d6b');
+  drawOverviewBush(ctx, 700, 562, 0.95, '#e84a7f');
+  drawOverviewBush(ctx, 185, 455, 0.85, '#f4c542');
+  drawOverviewBush(ctx, 350, 345, 0.72, '#ff7d6b');
+  drawOverviewBush(ctx, 670, 345, 0.72, '#e84a7f');
+  drawOverviewBush(ctx, 350, 470, 0.72, '#f4c542');
+  drawOverviewBush(ctx, 670, 470, 0.72, '#ff7d6b');
 
   // The twelve stalls in four columns and three rows.
   OV_SLOTS.forEach((merchantIdx, slot) => {
     const m = MERCHANTS[merchantIdx];
     const x = OV_COLS[slot % 4], y = OV_ROWS[Math.floor(slot / 4)];
-    drawOverviewStall(ctx, m, x, y, OV_AWNINGS[slot], phase);
+    drawOverviewStall(ctx, m, x, y, OV_AWNINGS[slot], phase, slot);
   });
 
-  // The steering bell on its post in the central aisle.
-  ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 6; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(510, 452); ctx.lineTo(510, 424); ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(502, 398); ctx.quadraticCurveTo(492, 414, 491, 426);
-  ctx.lineTo(529, 426); ctx.quadraticCurveTo(528, 414, 518, 398);
-  ctx.closePath(); ctx.fillStyle = '#f4c542'; ctx.fill();
-  ctx.strokeStyle = '#8a5a10'; ctx.lineWidth = 3; ctx.stroke();
-  ellipse(ctx, 510, 432, 5, 5, 0, '#8a5a10');
+  // Festival dressing over the aisles: bunting across, lanterns down the
+  // alleys, and small customers (well under merchant size, no stall of
+  // their own) browsing between the rows.
+  drawOverviewBunting(ctx, 205, 296, 495, 290, phase, 0);
+  drawOverviewBunting(ctx, 525, 290, 820, 296, phase, 3);
+  drawOverviewBunting(ctx, 205, 421, 495, 415, phase, 2);
+  drawOverviewBunting(ctx, 525, 415, 820, 421, phase, 5);
+  drawOverviewLanterns(ctx, 350, 300, 425, phase, 0);
+  drawOverviewLanterns(ctx, 670, 300, 425, phase, 2);
+  const customers = [
+    [318, 316, '#37a6d9', '#fff6e0', 1], [452, 320, '#7cc24a', '#d8432b', -1],
+    [612, 314, '#b06fc9', '#fff6e0', 1], [724, 318, '#f2762e', '#2b3a8f', -1],
+    [392, 442, '#e84a7f', '#fff6e0', 1], [586, 444, '#4ecdc4', '#d8432b', -1],
+    [756, 440, '#f4c542', '#3d9b4f', 1], [250, 442, '#8a6fd9', '#fff6e0', -1],
+  ];
+  customers.forEach(([x, y, coat, hat, dir], i) => {
+    drawCharacter(ctx, x, y, {
+      coat, hat, scale: 0.68, dir, walking: true,
+      walkPhase: phase * 6 + i * 1.9,
+    });
+    // Shopping basket in hand marks them as customers, not merchants.
+    ctx.fillStyle = '#a8763f';
+    ctx.fillRect(x + dir * 11 - 6, y + 8, 12, 9);
+    ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 1.6;
+    ctx.strokeRect(x + dir * 11 - 6, y + 8, 12, 9);
+    ellipse(ctx, x + dir * 11 - 2, y + 7, 3.4, 3.4, 0, '#ffb02e');
+    ellipse(ctx, x + dir * 11 + 3, y + 6, 3.2, 3.2, 0, '#e23b2e');
+  });
+  // Extra crate / barrel / sack stacks parked in the alleys.
+  for (const [x, y, kind] of [[350, 408, 0], [670, 408, 1], [510, 300, 1], [350, 545, 1], [670, 545, 0]]) {
+    if (kind === 0) {
+      ctx.fillStyle = '#a8763f'; ctx.fillRect(x - 13, y - 6, 24, 20);
+      ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 2; ctx.strokeRect(x - 13, y - 6, 24, 20);
+      ctx.beginPath(); ctx.moveTo(x - 13, y - 6); ctx.lineTo(x + 11, y + 14);
+      ctx.moveTo(x + 11, y - 6); ctx.lineTo(x - 13, y + 14); ctx.stroke();
+      ctx.fillStyle = '#c08a4a'; ctx.fillRect(x - 8, y - 20, 17, 14);
+      ctx.strokeRect(x - 8, y - 20, 17, 14);
+    } else {
+      ellipse(ctx, x - 8, y + 2, 11, 13, 0, '#96683a');
+      ctx.strokeStyle = WOOD_DARK; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(x - 8, y - 3, 11, 4, 0, 0, Math.PI); ctx.stroke();
+      ellipse(ctx, x + 10, y + 5, 10, 12, 0.15, '#d9b878');
+      ctx.fillStyle = '#b08d4f'; ctx.fillRect(x + 6, y - 10, 8, 5);
+    }
+  }
+  // Mini lighthouse on the west rim.
+  drawOverviewLighthouse(ctx, 182, 338, phase);
+
+  // The Harbor Bell mini tower in the central alley.
+  drawOverviewBellTower(ctx, 510, 408, phase);
 
   // Five district signs on the rim.
   drawRimPlaque(ctx, 400, 162, 'SPICE ROWS', '#7a2d16');
@@ -1100,12 +1401,45 @@ function drawOverview(ctx, view) {
   drawRimPlaque(ctx, 510, 582, 'FRUIT TERRACES', '#255c31');
   drawRimPlaque(ctx, 868, 440, 'LANTERN PORT', '#7d5608', Math.PI / 2);
 
-  // The approaching dock islet, dashed trade route from the shell.
+  // The approaching dock islet, with a bold dashed trade route from the
+  // shell: dark underlay, cream dashes, anchor at the shell end and an
+  // arrowhead pointing into the dock.
   if (dock) {
-    ctx.strokeStyle = 'rgba(255,246,200,0.9)'; ctx.lineWidth = 4;
-    ctx.setLineDash([12, 10]); ctx.lineDashOffset = -phase * 26;
-    ctx.beginPath(); ctx.moveTo(905, 520); ctx.quadraticCurveTo(1010, 575, 1085, 578); ctx.stroke();
+    ctx.lineCap = 'round';
+    ctx.setLineDash([16, 12]); ctx.lineDashOffset = -phase * 30;
+    ctx.strokeStyle = 'rgba(16,72,94,0.85)'; ctx.lineWidth = 11;
+    ctx.beginPath(); ctx.moveTo(898, 512); ctx.quadraticCurveTo(1005, 572, 1082, 576); ctx.stroke();
+    ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 6.5;
+    ctx.beginPath(); ctx.moveTo(898, 512); ctx.quadraticCurveTo(1005, 572, 1082, 576); ctx.stroke();
     ctx.setLineDash([]);
+    // Arrowhead into the dock.
+    ctx.save();
+    ctx.translate(1092, 576); ctx.rotate(0.06);
+    ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-8, -13); ctx.lineTo(-2, 0); ctx.lineTo(-8, 13);
+    ctx.closePath(); ctx.fillStyle = '#fff3b0'; ctx.fill();
+    ctx.strokeStyle = 'rgba(16,72,94,0.9)'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.restore();
+    // Anchor marker where the route leaves the shell.
+    ctx.save();
+    ctx.translate(910, 532);
+    ellipse(ctx, 0, 0, 19, 19, 0, 'rgba(16,72,94,0.88)');
+    ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fff3b0';
+    ctx.font = 'bold 21px Georgia, serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('\u2693', 0, 1);
+    ctx.restore();
+    // Buoys bobbing along the route.
+    for (const [bx, by] of [[962, 548], [1028, 572]]) {
+      const bob = Math.sin(phase * 2.6 + bx) * 2.5;
+      ellipse(ctx, bx, by + bob + 6, 13, 5, 0, 'rgba(255,255,255,0.55)');
+      ctx.beginPath();
+      ctx.moveTo(bx - 8, by + bob + 6); ctx.lineTo(bx + 8, by + bob + 6); ctx.lineTo(bx, by + bob - 12);
+      ctx.closePath(); ctx.fillStyle = '#e23b2e'; ctx.fill();
+      ctx.fillStyle = CREAM; ctx.fillRect(bx - 4.5, by + bob - 2, 9, 4);
+      ellipse(ctx, bx, by + bob - 14, 3.6, 3.6, 0, '#f4c542');
+    }
     drawIslet(ctx, 1152, 578, 0.82, phase, dock.id === 'ember' ? 'ember' : 'gull');
   }
 

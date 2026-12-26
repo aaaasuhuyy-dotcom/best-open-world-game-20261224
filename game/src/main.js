@@ -800,10 +800,10 @@ function drawMapOverlay(phase) {
 
 // ---- overview HUD: slim strips so the turtle owns the frame ----------------------
 function drawOverviewPriceBoard() {
-  const x = 1048, y = 86, w = 222, h = 254;
+  const x = 1048, y = 86, w = 222, h = 282;
   panel(x, y, w, h, `PRICE BOARD \u00B7 ${HEADING_NAMES[state.market.heading]} WATERS`, '#7a2d16');
-  let ry = y + 52;
-  for (const { good, price, trend } of boardGoods(state.market.heading, minute()).slice(0, 6)) {
+  let ry = y + 50;
+  for (const { good, price, trend } of boardGoods(state.market.heading, minute()).slice(0, 8)) {
     drawGoodIcon(ctx, good, x + 20, ry, 11);
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#2c2118';
@@ -822,12 +822,12 @@ function drawOverviewPriceBoard() {
     ctx.font = 'bold 13px Georgia, serif';
     const arrow = trend.direction === 'up' ? '\u25B2' : trend.direction === 'down' ? '\u25BC' : '\u25CF';
     ctx.fillText(`${arrow}${Math.abs(trend.pct)}%`, x + w - 8, ry);
-    ry += 31;
+    ry += 27;
   }
   ctx.textAlign = 'center';
   ctx.fillStyle = '#7a6a4c';
   ctx.font = 'italic 12.5px Georgia, serif';
-  ctx.fillText('turn her, move the market', x + w / 2, y + h - 15);
+  ctx.fillText('turn her, move the market', x + w / 2, y + h - 14);
 }
 
 function drawOverviewHud() {
